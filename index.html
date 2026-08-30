@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>鸟类识别器</title>
+  <style>
+    :root {
+      --ink: #17211b;
+      --muted: #637064;
+      --line: #d9e2da;
+      --paper: #f7faf3;
+      --soft: #edf4ea;
+      --moss: #2f6847;
+      --moss-dark: #203426;
+      --water: #d8edf0;
+      --sun: #f2c14e;
+      --white: #fff;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      color: var(--ink);
+      background:
+        linear-gradient(135deg, rgb(216 237 240 / 88%), rgb(247 250 243 / 72%) 42%, rgb(237 244 234 / 92%)),
+        var(--paper);
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0;
+    }
+
+    .intro {
+      min-height: calc(100dvh - 64px);
+      display: grid;
+      grid-template-columns: 1fr minmax(320px, 430px);
+      grid-template-rows: auto 1fr;
+      gap: 36px 54px;
+      align-items: center;
+    }
+
+    .brand {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--moss);
+      color: var(--white);
+      font-size: 13px;
+    }
+
+    .hero { max-width: 620px; }
+    .eyebrow, .success, .share-kicker {
+      margin: 0 0 12px;
+      color: var(--moss);
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      margin-bottom: 18px;
+      font-size: clamp(38px, 7vw, 78px);
+      line-height: .98;
+      letter-spacing: 0;
+    }
+
+    .subhead {
+      max-width: 560px;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.8;
+    }
+
+    .upload-panel, .scan-card, .result-layout {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgb(255 255 255 / 84%);
+      box-shadow: 0 18px 50px rgb(23 33 27 / 8%);
+    }
+
+    .upload-panel { padding: 18px; }
+
+    .dropzone {
+      min-height: 280px;
+      display: grid;
+      place-items: center;
+      gap: 10px;
+      padding: 28px;
+      border: 2px dashed #a9b9ad;
+      border-radius: 8px;
+      text-align: center;
+      cursor: pointer;
+      background: linear-gradient(180deg, var(--white), var(--soft));
+    }
+
+    .dropzone input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drop-icon {
+      display: grid;
+      place-items: center;
+      width: 58px;
+      height: 58px;
+      border-radius: 999px;
+      background: var(--water);
+      color: var(--moss-dark);
+      font-size: 38px;
+      line-height: 1;
+    }
+
+    .drop-title {
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .drop-help {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .preview-wrap {
+      margin-top: 14px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      aspect-ratio: 16 / 10;
+      background: var(--soft);
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .primary, .secondary {
+      min-height: 48px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 22px;
+      font-weight: 900;
+    }
+
+    .primary {
+      width: 100%;
+      margin-top: 16px;
+      background: var(--moss);
+      color: var(--white);
+    }
+
+    .primary:disabled {
+      cursor: not-allowed;
+      background: #9cad9f;
+    }
+
+    .secondary {
+      background: var(--soft);
+      color: var(--moss-dark);
+    }
+
+    .stage, .result {
+      min-height: calc(100dvh - 64px);
+      display: grid;
+      place-items: center;
+    }
+
+    .scan-card {
+      width: min(520px, 100%);
+      padding: 18px;
+      text-align: center;
+    }
+
+    .analysis-preview {
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      aspect-ratio: 4 / 3;
+      background: var(--soft);
+    }
+
+    .scan-line {
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      height: 3px;
+      background: var(--sun);
+      box-shadow: 0 0 24px var(--sun);
+      animation: scan 1.2s ease-in-out infinite alternate;
+    }
+
+    .loader {
+      width: 42px;
+      height: 42px;
+      margin: 22px auto 14px;
+      border: 4px solid var(--line);
+      border-top-color: var(--moss);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    #analysisText {
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .result-layout {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(300px, 1fr) minmax(320px, .9fr);
+      overflow: hidden;
+    }
+
+    .result-photo {
+      min-height: 520px;
+      background: var(--soft);
+    }
+
+    .result-info {
+      padding: clamp(24px, 5vw, 54px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    h2 {
+      margin-bottom: 4px;
+      font-size: clamp(40px, 7vw, 72px);
+      letter-spacing: 0;
+    }
+
+    .latin {
+      margin-bottom: 22px;
+      color: var(--muted);
+      font-size: 20px;
+      font-style: italic;
+    }
+
+    .desc {
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 24px 0;
+    }
+
+    .metrics div {
+      padding: 16px;
+      border-radius: 8px;
+      background: var(--soft);
+    }
+
+    dt {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    dd {
+      margin: 5px 0 0;
+      font-size: 26px;
+      font-weight: 900;
+    }
+
+    .easter {
+      margin-bottom: 22px;
+      padding: 14px 16px;
+      border-left: 4px solid var(--sun);
+      background: #fff8df;
+      color: #68501a;
+      font-weight: 800;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .actions button {
+      flex: 1;
+      width: auto;
+      margin: 0;
+    }
+
+    dialog {
+      width: min(430px, calc(100% - 32px));
+      border: 0;
+      border-radius: 8px;
+      padding: 0;
+      box-shadow: 0 24px 80px rgb(23 33 27 / 24%);
+    }
+
+    dialog::backdrop { background: rgb(23 33 27 / 42%); }
+    .share-card { padding: 28px; background: linear-gradient(180deg, var(--white), var(--soft)); }
+    .share-brand { margin-bottom: 28px; color: var(--moss); font-weight: 900; }
+    .share-card h3 { margin-bottom: 4px; font-size: 42px; }
+    .dialog-actions { display: flex; gap: 10px; padding: 14px; background: var(--white); }
+    .dialog-actions button { flex: 1; }
+    .dialog-actions .primary { margin: 0; }
+    .is-hidden { display: none !important; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes scan { to { top: calc(100% - 3px); } }
+
+    @media (max-width: 820px) {
+      .app {
+        width: min(100% - 24px, 640px);
+        padding: 18px 0;
+      }
+
+      .intro {
+        min-height: calc(100dvh - 36px);
+        grid-template-columns: 1fr;
+        align-content: start;
+        gap: 20px;
+      }
+
+      .brand {
+        font-size: 16px;
+      }
+
+      .mark {
+        width: 36px;
+        height: 36px;
+        font-size: 12px;
+      }
+
+      .eyebrow {
+        margin-bottom: 10px;
+      }
+
+      h1 {
+        margin-bottom: 14px;
+        font-size: 38px;
+        line-height: 1.12;
+      }
+
+      .subhead {
+        font-size: 16px;
+        line-height: 1.7;
+      }
+
+      .upload-panel {
+        padding: 12px;
+      }
+
+      .dropzone {
+        min-height: 224px;
+        padding: 20px;
+        gap: 8px;
+      }
+
+      .drop-icon {
+        width: 50px;
+        height: 50px;
+        font-size: 34px;
+      }
+
+      .drop-title {
+        font-size: 20px;
+      }
+
+      .preview-wrap {
+        aspect-ratio: 4 / 3;
+      }
+
+      .stage,
+      .result {
+        min-height: calc(100dvh - 36px);
+      }
+
+      .scan-card {
+        padding: 12px;
+      }
+
+      .loader {
+        width: 38px;
+        height: 38px;
+        margin-top: 18px;
+      }
+
+      .result-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .result-photo {
+        min-height: 0;
+        height: 240px;
+      }
+
+      .result-info {
+        padding: 20px;
+      }
+
+      h2 {
+        font-size: 42px;
+      }
+
+      .latin {
+        margin-bottom: 16px;
+        font-size: 18px;
+      }
+
+      .desc {
+        line-height: 1.7;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+        margin: 18px 0;
+      }
+
+      dd {
+        font-size: 24px;
+      }
+
+      .actions,
+      .dialog-actions {
+        flex-direction: column;
+      }
+
+      .primary,
+      .secondary {
+        width: 100%;
+      }
+
+      .share-card {
+        padding: 22px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      h1 { font-size: 34px; }
+      h2 { font-size: 38px; }
+      .app { width: min(100% - 20px, 640px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="intro" id="intro">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">AI</span>
+        <span>鸟类识别器</span>
+      </div>
+      <div class="hero">
+        <p class="eyebrow">自然观察 · 图像识别</p>
+        <h1>上传一张照片，识别你发现的鸟类。</h1>
+        <p class="subhead">支持 JPG、PNG、WEBP 等常见图片格式。</p>
+      </div>
+      <form class="upload-panel" id="uploadForm">
+        <label class="dropzone" for="photoInput" id="dropzone">
+          <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+          <span class="drop-icon" aria-hidden="true">+</span>
+          <span class="drop-title">上传照片</span>
+          <span class="drop-help">选择或拖放一张较清晰的鸟类实拍照片</span>
+        </label>
+        <div class="preview-wrap is-hidden" id="previewWrap">
+          <img id="previewImage" alt="已选择的图片预览">
+        </div>
+        <button class="primary" type="submit" id="startButton" disabled>开始识别</button>
+      </form>
+    </section>
+
+    <section class="stage is-hidden" id="analysis">
+      <div class="scan-card">
+        <div class="analysis-preview">
+          <img id="analysisImage" alt="正在分析的图片">
+          <span class="scan-line" aria-hidden="true"></span>
+        </div>
+        <div class="loader" aria-hidden="true"></div>
+        <p id="analysisText">正在分析图片……</p>
+      </div>
+    </section>
+
+    <section class="result is-hidden" id="result">
+      <article class="result-layout">
+        <div class="result-photo">
+          <img id="resultPhoto" alt="">
+        </div>
+        <div class="result-info">
+          <p class="success">识别完成</p>
+          <h2 id="birdName"></h2>
+          <p class="latin" id="birdLatin"></p>
+          <p class="desc" id="birdDesc"></p>
+          <dl class="metrics">
+            <div>
+              <dt>识别置信度</dt>
+              <dd id="confidence"></dd>
+            </div>
+            <div>
+              <dt>累计观测</dt>
+              <dd id="count"></dd>
+            </div>
+          </dl>
+          <p class="easter is-hidden" id="easter"></p>
+          <div class="actions">
+            <button class="secondary" type="button" id="againButton">上传新照片</button>
+            <button class="primary" type="button" id="shareButton">分享结果</button>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="shareDialog">
+    <div class="share-card">
+      <p class="share-brand">鸟类识别器</p>
+      <p class="share-kicker">我的观鸟发现</p>
+      <h3 id="shareName"></h3>
+      <p id="shareLatin"></p>
+      <p id="shareConfidence"></p>
+      <p id="shareCount"></p>
+    </div>
+    <div class="dialog-actions">
+      <button class="secondary" type="button" id="copyShare">复制分享文案</button>
+      <button class="primary" type="button" id="closeShare">完成</button>
+    </div>
+  </dialog>
+
+  <script>
+    const input = document.querySelector("#photoInput");
+    const dropzone = document.querySelector("#dropzone");
+    const uploadForm = document.querySelector("#uploadForm");
+    const startButton = document.querySelector("#startButton");
+    const previewWrap = document.querySelector("#previewWrap");
+    const previewImage = document.querySelector("#previewImage");
+    const analysisImage = document.querySelector("#analysisImage");
+    const analysisText = document.querySelector("#analysisText");
+    const intro = document.querySelector("#intro");
+    const analysis = document.querySelector("#analysis");
+    const result = document.querySelector("#result");
+    const resultPhoto = document.querySelector("#resultPhoto");
+    const birdName = document.querySelector("#birdName");
+    const birdLatin = document.querySelector("#birdLatin");
+    const birdDesc = document.querySelector("#birdDesc");
+    const confidence = document.querySelector("#confidence");
+    const count = document.querySelector("#count");
+    const easter = document.querySelector("#easter");
+    const againButton = document.querySelector("#againButton");
+    const shareButton = document.querySelector("#shareButton");
+    const shareDialog = document.querySelector("#shareDialog");
+    const copyShare = document.querySelector("#copyShare");
+    const closeShare = document.querySelector("#closeShare");
+
+    const storageKey = "bird-id-count";
+    let selectedUrl = "";
+    let lastResult = null;
+
+    const resultData = {
+      name: "夜鹭",
+      latin: "Black-crowned Night Heron",
+      desc: "一种常见于湿地、河岸和湖泊附近的中型鹭类，常在晨昏活动，黑色头顶、灰色翼羽和红色眼睛是它醒目的识别特征。",
+      photos: [
+        "https://cdn.download.ams.birds.cornell.edu/api/v2/asset/304986701/1200",
+        "https://www.sdakotabirds.com/species_photos/wading_largewater/black_crowned_night_heron_17.jpg",
+        "https://stoneharborbirdsanctuary.com/wp-content/uploads/2014/02/Black-Crowned-Night-Heron.jpg",
+        "https://www.birdsofcolombia.org/costarica/Black-crowned_Night_Heron.jpg"
+      ]
+    };
+
+    const easterEggs = {
+      3: "你今天似乎特别有夜鹭缘。",
+      5: "夜鹭似乎总能出现在你的镜头里。",
+      10: "你的夜鹭观测能力已经相当惊人。",
+      20: "根据我们的数据，你可能生活在夜鹭宇宙。",
+      50: "夜鹭研究领域需要你。"
+    };
+
+    function setView(view) {
+      intro.classList.toggle("is-hidden", view !== "intro");
+      analysis.classList.toggle("is-hidden", view !== "analysis");
+      result.classList.toggle("is-hidden", view !== "result");
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      if (selectedUrl) URL.revokeObjectURL(selectedUrl);
+      selectedUrl = URL.createObjectURL(file);
+      previewImage.src = selectedUrl;
+      analysisImage.src = selectedUrl;
+      previewWrap.classList.remove("is-hidden");
+      startButton.disabled = false;
+    }
+
+    function randomConfidence() {
+      return (90 + Math.random() * 9.9).toFixed(1);
+    }
+
+    function randomPhoto() {
+      return resultData.photos[Math.floor(Math.random() * resultData.photos.length)];
+    }
+
+    function nextCount() {
+      const current = Number(localStorage.getItem(storageKey) || "0") + 1;
+      localStorage.setItem(storageKey, String(current));
+      return current;
+    }
+
+    function renderResult() {
+      const seen = nextCount();
+      lastResult = {
+        name: resultData.name,
+        latin: resultData.latin,
+        confidence: randomConfidence(),
+        count: seen
+      };
+
+      resultPhoto.src = randomPhoto();
+      resultPhoto.alt = `${resultData.name}实拍照片`;
+      birdName.textContent = resultData.name;
+      birdLatin.textContent = resultData.latin;
+      birdDesc.textContent = resultData.desc;
+      confidence.textContent = `${lastResult.confidence}%`;
+      count.textContent = `${seen}次`;
+      easter.textContent = easterEggs[seen] || "";
+      easter.classList.toggle("is-hidden", !easterEggs[seen]);
+      setView("result");
+    }
+
+    async function runAnalysis() {
+      setView("analysis");
+      const steps = ["正在分析图片……", "正在识别鸟类……", "识别完成！"];
+      const total = 1000 + Math.random() * 2000;
+      for (let i = 0; i < steps.length; i += 1) {
+        analysisText.textContent = steps[i];
+        await new Promise(resolve => setTimeout(resolve, total / steps.length));
+      }
+      renderResult();
+    }
+
+    function resetUpload() {
+      input.value = "";
+      previewImage.removeAttribute("src");
+      analysisImage.removeAttribute("src");
+      previewWrap.classList.add("is-hidden");
+      startButton.disabled = true;
+      if (selectedUrl) URL.revokeObjectURL(selectedUrl);
+      selectedUrl = "";
+      setView("intro");
+    }
+
+    function shareText() {
+      return `鸟类识别器\n我的观鸟发现\n\n${lastResult.name}\n${lastResult.latin}\n识别置信度：${lastResult.confidence}%\n这是我第 ${lastResult.count} 次发现${lastResult.name}。`;
+    }
+
+    input.addEventListener("change", event => handleFile(event.target.files[0]));
+    ["dragenter", "dragover"].forEach(type => {
+      dropzone.addEventListener(type, event => {
+        event.preventDefault();
+        dropzone.classList.add("dragging");
+      });
+    });
+    ["dragleave", "drop"].forEach(type => {
+      dropzone.addEventListener(type, event => {
+        event.preventDefault();
+        dropzone.classList.remove("dragging");
+      });
+    });
+    dropzone.addEventListener("drop", event => handleFile(event.dataTransfer.files[0]));
+    uploadForm.addEventListener("submit", event => {
+      event.preventDefault();
+      if (selectedUrl) runAnalysis();
+    });
+    againButton.addEventListener("click", resetUpload);
+    shareButton.addEventListener("click", async () => {
+      const text = shareText();
+      if (navigator.share) {
+        await navigator.share({ title: "鸟类识别器", text });
+        return;
+      }
+      document.querySelector("#shareName").textContent = lastResult.name;
+      document.querySelector("#shareLatin").textContent = lastResult.latin;
+      document.querySelector("#shareConfidence").textContent = `识别置信度：${lastResult.confidence}%`;
+      document.querySelector("#shareCount").textContent = `这是我第 ${lastResult.count} 次发现${lastResult.name}。`;
+      shareDialog.showModal();
+    });
+    copyShare.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(shareText());
+      copyShare.textContent = "已复制";
+      setTimeout(() => { copyShare.textContent = "复制分享文案"; }, 1400);
+    });
+    closeShare.addEventListener("click", () => shareDialog.close());
+  </script>
+</body>
+</html>
